@@ -3,4 +3,3 @@ evdev
 opencv-python
 mediapipe
 freenect
-torch
