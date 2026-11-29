@@ -10,6 +10,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   quality:
     name: Python ${{ matrix.python-version }} — strict quality gate
@@ -33,10 +37,8 @@ jobs:
       - name: Autoformat pushed branch
         if: github.event_name == 'push'
         run: ./quality fix
-      - name: Run strict quality gate
-        run: ./quality strict
       - name: Commit formatter changes
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && matrix.python-version == '3.12'
         run: |
           if git diff --quiet; then
             echo "No formatting changes."
@@ -51,3 +53,5 @@ jobs:
           fi
           git commit -m "style: apply quality formatter"
           git push origin "HEAD:${GITHUB_REF}"
+      - name: Run strict quality gate
+        run: ./quality strict
