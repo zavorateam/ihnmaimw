@@ -17,8 +17,9 @@ from typing import List, Optional, Tuple
 
 import cv2
 import evdev
-from evdev import AbsInfo, UInput, ecodes as e
 import numpy as np
+from evdev import AbsInfo, UInput
+from evdev import ecodes as e
 
 # Подавление шума из предупреждений
 # os.environ["QT_QPA_PLATFORM"] = "xcb"
@@ -35,11 +36,11 @@ except ImportError:
 
 from gestures import load_gestures
 from gestures.base import (
-    GestureContext,
     SCREEN_H,
     SCREEN_W,
     WORKSPACE_HEIGHT,
     WORKSPACE_WIDTH,
+    GestureContext,
 )
 
 logger = logging.getLogger("MainController")
@@ -48,11 +49,13 @@ logger = logging.getLogger("MainController")
 DEFAULT_WINDOW_W = 1263
 DEFAULT_WINDOW_H = 1010
 
-FINGER_COLORS = [
-    (0, 220, 255), (0, 255, 0), (255, 220, 0), (255, 0, 200), (0, 120, 255)
-]
+FINGER_COLORS = [(0, 220, 255), (0, 255, 0), (255, 220, 0), (255, 0, 200), (0, 120, 255)]
 FINGER_CHAINS = [
-    [0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20]
+    [0, 1, 2, 3, 4],
+    [0, 5, 6, 7, 8],
+    [9, 10, 11, 12],
+    [13, 14, 15, 16],
+    [0, 17, 18, 19, 20],
 ]
 PALM_CHAINS = [(5, 9), (9, 13), (13, 17)]
 
@@ -66,27 +69,39 @@ class SystemBridge:
             logger.error("Ошибка исполнения команды %s: %s", args, ex)
 
     @classmethod
-    def workspace_up(cls): cls.run_cmd(["niri", "msg", "action", "focus-workspace-up"])
+    def workspace_up(cls):
+        cls.run_cmd(["niri", "msg", "action", "focus-workspace-up"])
+
     @classmethod
-    def workspace_down(cls): cls.run_cmd(["niri", "msg", "action", "focus-workspace-down"])
+    def workspace_down(cls):
+        cls.run_cmd(["niri", "msg", "action", "focus-workspace-down"])
+
     @classmethod
-    def toggle_floating(cls): cls.run_cmd(["niri", "msg", "action", "toggle-window-floating"])
+    def toggle_floating(cls):
+        cls.run_cmd(["niri", "msg", "action", "toggle-window-floating"])
+
     @classmethod
     def resize_column(cls, delta: int):
         sign = "+" if delta > 0 else ""
         cls.run_cmd(["niri", "msg", "action", "set-column-width", f"{sign}{delta}%"])
+
     @classmethod
     def move_column(cls, direction: str):
         if direction in ("left", "right"):
             cls.run_cmd(["niri", "msg", "action", f"move-column-{direction}"])
+
     @classmethod
     def focus_column(cls, direction: str):
         if direction in ("left", "right"):
             cls.run_cmd(["niri", "msg", "action", f"focus-column-{direction}"])
+
     @classmethod
-    def toggle_overview(cls): cls.run_cmd(["niri", "msg", "action", "toggle-overview"])
+    def toggle_overview(cls):
+        cls.run_cmd(["niri", "msg", "action", "toggle-overview"])
+
     @classmethod
-    def maximize_column(cls): cls.run_cmd(["niri", "msg", "action", "maximize-column"])
+    def maximize_column(cls):
+        cls.run_cmd(["niri", "msg", "action", "maximize-column"])
 
 
 class KeyboardEmergencyListener(threading.Thread):
@@ -98,7 +113,11 @@ class KeyboardEmergencyListener(threading.Thread):
     def run(self):
         try:
             devices = [evdev.InputDevice(p) for p in evdev.list_devices()]
-            keyboards = [d for d in devices if e.EV_KEY in d.capabilities() and e.KEY_BACKSPACE in d.capabilities()[e.EV_KEY]]
+            keyboards = [
+                d
+                for d in devices
+                if e.EV_KEY in d.capabilities() and e.KEY_BACKSPACE in d.capabilities()[e.EV_KEY]
+            ]
             if not keyboards:
                 logger.warning("Аппаратная клавиатура для аварийного KillSwitch не найдена.")
                 return
@@ -112,9 +131,9 @@ class KeyboardEmergencyListener(threading.Thread):
                     for event in dev.read():
                         if event.type == e.EV_KEY:
                             if event.code in (e.KEY_LEFTCTRL, e.KEY_RIGHTCTRL):
-                                ctrl = (event.value > 0)
+                                ctrl = event.value > 0
                             elif event.code in (e.KEY_LEFTALT, e.KEY_RIGHTALT):
-                                alt = (event.value > 0)
+                                alt = event.value > 0
                             elif event.code == e.KEY_BACKSPACE and event.value == 1:
                                 if ctrl and alt:
                                     logger.critical("KILLER SWITCH: Сработал Ctrl+Alt+Backspace!")
@@ -153,7 +172,10 @@ class OneEuroFilter2D:
         self.t_prev = t
 
         dx = (x - self.x_prev) / dt
-        dx_hat = self._alpha(self.d_cutoff, dt) * dx + (1 - self._alpha(self.d_cutoff, dt)) * self.dx_prev
+        dx_hat = (
+            self._alpha(self.d_cutoff, dt) * dx
+            + (1 - self._alpha(self.d_cutoff, dt)) * self.dx_prev
+        )
         self.dx_prev = dx_hat
 
         cutoff = self.min_cutoff + self.beta * np.linalg.norm(dx_hat)
@@ -228,12 +250,16 @@ class WaylandPointerMouse:
             cap = {
                 e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE, e.BTN_TOUCH],
                 e.EV_ABS: [
-                    (e.ABS_X, AbsInfo(value=self.w // 2, min=0, max=self.w, fuzz=0, flat=0, resolution=1)),
-                    (e.ABS_Y, AbsInfo(value=self.h // 2, min=0, max=self.h, fuzz=0, flat=0, resolution=1)),
+                    (
+                        e.ABS_X,
+                        AbsInfo(value=self.w // 2, min=0, max=self.w, fuzz=0, flat=0, resolution=1),
+                    ),
+                    (
+                        e.ABS_Y,
+                        AbsInfo(value=self.h // 2, min=0, max=self.h, fuzz=0, flat=0, resolution=1),
+                    ),
                 ],
-                e.EV_REL: [
-                    e.REL_WHEEL, e.REL_HWHEEL, e.REL_WHEEL_HI_RES, e.REL_HWHEEL_HI_RES
-                ]
+                e.EV_REL: [e.REL_WHEEL, e.REL_HWHEEL, e.REL_WHEEL_HI_RES, e.REL_HWHEEL_HI_RES],
             }
             self.device = UInput(cap, name="Kinect-Wayland-Pointer", version=0x40)
             self.is_active = True
@@ -336,7 +362,9 @@ class GestureEngine:
                 if handled:
                     break
             except Exception as ex:
-                logger.error("Ошибка при выполнении плагина '%s': %s", gesture.name, ex, exc_info=True)
+                logger.error(
+                    "Ошибка при выполнении плагина '%s': %s", gesture.name, ex, exc_info=True
+                )
 
     # --------------------------------------------------------------------------
     # АДАПТИВНЫЙ FULL HUD (Вписывается в любой размер окна)
@@ -348,7 +376,7 @@ class GestureEngine:
         tilt_mgr: TiltManager,
         target_w: int = DEFAULT_WINDOW_W,
         target_h: int = DEFAULT_WINDOW_H,
-        keep_aspect: bool = True
+        keep_aspect: bool = True,
     ) -> np.ndarray:
         raw_h, raw_w, _ = raw_frame.shape
 
@@ -362,8 +390,10 @@ class GestureEngine:
 
             canvas = np.zeros((target_h, target_w, 3), dtype=np.uint8)
             canvas[:] = (18, 18, 22)  # Фон полос обрамления
-            resized_video = cv2.resize(raw_frame, (scaled_w, scaled_h), interpolation=cv2.INTER_LINEAR)
-            canvas[off_y:off_y + scaled_h, off_x:off_x + scaled_w] = resized_video
+            resized_video = cv2.resize(
+                raw_frame, (scaled_w, scaled_h), interpolation=cv2.INTER_LINEAR
+            )
+            canvas[off_y : off_y + scaled_h, off_x : off_x + scaled_w] = resized_video
         else:
             # Растягивание на всё окно (Fill)
             scaled_w = target_w
@@ -386,7 +416,14 @@ class GestureEngine:
         bx1, by1 = to_canvas(x_min, y_min)
         bx2, by2 = to_canvas(x_max, y_max)
         is_active = len([hd for hd in frame.hands if self.ctx.is_in_box(hd)]) > 0
-        cv2.rectangle(canvas, (bx1, by1), (bx2, by2), (0, 255, 0) if is_active else (70, 70, 70), 2, lineType=cv2.LINE_AA)
+        cv2.rectangle(
+            canvas,
+            (bx1, by1),
+            (bx2, by2),
+            (0, 255, 0) if is_active else (70, 70, 70),
+            2,
+            lineType=cv2.LINE_AA,
+        )
 
         # 2. Отрисовка скелета
         line_thickness = max(2, int(scaled_w / 500))
@@ -413,7 +450,7 @@ class GestureEngine:
                 col = FINGER_COLORS[f_idx]
                 for i in range(len(chain) - 1):
                     p1 = to_canvas(hand.joints[chain[i]].nx, hand.joints[chain[i]].ny)
-                    p2 = to_canvas(hand.joints[chain[i+1]].nx, hand.joints[chain[i+1]].ny)
+                    p2 = to_canvas(hand.joints[chain[i + 1]].nx, hand.joints[chain[i + 1]].ny)
                     cv2.line(canvas, p1, p2, col, line_thickness, lineType=cv2.LINE_AA)
 
             # Точки суставов
@@ -422,9 +459,19 @@ class GestureEngine:
                 cv2.circle(canvas, pj, joint_radius, (255, 255, 255), -1, lineType=cv2.LINE_AA)
 
             it_pt = to_canvas(hand.joints[8].nx, hand.joints[8].ny)
-            cv2.circle(canvas, it_pt, max(6, int(scaled_w / 140)), (0, 255, 255), 2, lineType=cv2.LINE_AA)
-            cv2.putText(canvas, f"{hand.depth_m:.2f}m", (it_pt[0] + 10, it_pt[1] - 4),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, lineType=cv2.LINE_AA)
+            cv2.circle(
+                canvas, it_pt, max(6, int(scaled_w / 140)), (0, 255, 255), 2, lineType=cv2.LINE_AA
+            )
+            cv2.putText(
+                canvas,
+                f"{hand.depth_m:.2f}m",
+                (it_pt[0] + 10, it_pt[1] - 4),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                (255, 255, 255),
+                1,
+                lineType=cv2.LINE_AA,
+            )
 
         # 3. Адаптивная верхняя панель (HUD Banner)
         bar_h = 58
@@ -437,10 +484,26 @@ class GestureEngine:
         aspect_str = "FIT (5:4)" if keep_aspect else "FILL"
 
         f_scale = max(0.40, min(0.55, target_w / 2400.0 + 0.25))
-        cv2.putText(canvas, f"FPS: {frame.fps:.1f} | {u_stat} | Tilt: {tilt_mgr.get_tilt():.1f}° ({tilt_mode}) | [{aspect_str}]",
-                    (15, 22), cv2.FONT_HERSHEY_SIMPLEX, f_scale, u_col, 1, lineType=cv2.LINE_AA)
-        cv2.putText(canvas, f"ACTION: {self.ctx.current_gesture}", (15, 46),
-                    cv2.FONT_HERSHEY_SIMPLEX, f_scale + 0.12, self.ctx.current_color, 2, lineType=cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            f"FPS: {frame.fps:.1f} | {u_stat} | Tilt: {tilt_mgr.get_tilt():.1f}° ({tilt_mode}) | [{aspect_str}]",
+            (15, 22),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            f_scale,
+            u_col,
+            1,
+            lineType=cv2.LINE_AA,
+        )
+        cv2.putText(
+            canvas,
+            f"ACTION: {self.ctx.current_gesture}",
+            (15, 46),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            f_scale + 0.12,
+            self.ctx.current_color,
+            2,
+            lineType=cv2.LINE_AA,
+        )
 
         # 4. Шкала прогресса справа
         gw = max(110, min(260, int(target_w * 0.25)))
@@ -452,15 +515,42 @@ class GestureEngine:
         if self.ctx.overview_charge > 0.0:
             fill_o = int(self.ctx.overview_charge * gw)
             cv2.rectangle(canvas, (gx, gy), (gx + fill_o, gy + gh), (0, 255, 255), -1)
-            cv2.putText(canvas, "Overview", (gx + 8, gy + 15), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (0, 0, 0), 1, lineType=cv2.LINE_AA)
+            cv2.putText(
+                canvas,
+                "Overview",
+                (gx + 8, gy + 15),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.40,
+                (0, 0, 0),
+                1,
+                lineType=cv2.LINE_AA,
+            )
         elif self.ctx.fist_hold_ratio > 0.0:
             fill_f = int(self.ctx.fist_hold_ratio * gw)
             cv2.rectangle(canvas, (gx, gy), (gx + fill_f, gy + gh), (0, 255, 255), -1)
-            cv2.putText(canvas, "Fist", (gx + 8, gy + 15), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (0, 0, 0), 1, lineType=cv2.LINE_AA)
+            cv2.putText(
+                canvas,
+                "Fist",
+                (gx + 8, gy + 15),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.40,
+                (0, 0, 0),
+                1,
+                lineType=cv2.LINE_AA,
+            )
         else:
             fill = int(np.clip((0.55 - self.ctx.pinch_val) / (0.55 - 0.25), 0.0, 1.0) * gw)
             cv2.rectangle(canvas, (gx, gy), (gx + fill, gy + gh), self.ctx.current_color, -1)
-            cv2.putText(canvas, "Pinch Lock", (gx + 8, gy + 15), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (255, 255, 255), 1, lineType=cv2.LINE_AA)
+            cv2.putText(
+                canvas,
+                "Pinch Lock",
+                (gx + 8, gy + 15),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.40,
+                (255, 255, 255),
+                1,
+                lineType=cv2.LINE_AA,
+            )
 
         return canvas
 
@@ -468,11 +558,7 @@ class GestureEngine:
     # АДАПТИВНЫЙ MINIMAL HUD
     # --------------------------------------------------------------------------
     def draw_minimal_hud(
-        self,
-        frame: TrackingFrame,
-        tilt_mgr: TiltManager,
-        target_w: int = 420,
-        target_h: int = 190
+        self, frame: TrackingFrame, tilt_mgr: TiltManager, target_w: int = 420, target_h: int = 190
     ) -> np.ndarray:
         w = max(380, target_w)
         h = max(180, target_h)
@@ -482,17 +568,63 @@ class GestureEngine:
         cv2.rectangle(canvas, (2, 2), (w - 3, h - 3), (55, 55, 65), 1)
         u_stat = "UINPUT: OK" if self.mouse.is_active else "UINPUT: OFF"
         u_col = (0, 255, 0) if self.mouse.is_active else (0, 160, 255)
-        cv2.putText(canvas, f"FPS: {frame.fps:.1f} | {u_stat}", (15, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.45, u_col, 1, lineType=cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            f"FPS: {frame.fps:.1f} | {u_stat}",
+            (15, 25),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            u_col,
+            1,
+            lineType=cv2.LINE_AA,
+        )
 
-        dist_str = f"Z: {self.hand_distance_m:.2f}m (Max 1.0m)" if self.hand_distance_m > 0 else "Z: ---"
-        cv2.putText(canvas, dist_str, (max(190, w - 190), 25), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (200, 200, 200), 1, lineType=cv2.LINE_AA)
+        dist_str = (
+            f"Z: {self.hand_distance_m:.2f}m (Max 1.0m)" if self.hand_distance_m > 0 else "Z: ---"
+        )
+        cv2.putText(
+            canvas,
+            dist_str,
+            (max(190, w - 190), 25),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.40,
+            (200, 200, 200),
+            1,
+            lineType=cv2.LINE_AA,
+        )
         cv2.line(canvas, (15, 36), (w - 15, 36), (45, 45, 55), 1)
 
-        cv2.putText(canvas, "ACTION:", (15, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (160, 160, 160), 1, lineType=cv2.LINE_AA)
-        cv2.putText(canvas, self.ctx.current_gesture, (15, 88), cv2.FONT_HERSHEY_SIMPLEX, 0.52, self.ctx.current_color, 2, lineType=cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            "ACTION:",
+            (15, 60),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.45,
+            (160, 160, 160),
+            1,
+            lineType=cv2.LINE_AA,
+        )
+        cv2.putText(
+            canvas,
+            self.ctx.current_gesture,
+            (15, 88),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.52,
+            self.ctx.current_color,
+            2,
+            lineType=cv2.LINE_AA,
+        )
 
-        cv2.putText(canvas, f"Cursor: [{self.ctx.cursor_pos[0]:4d}, {self.ctx.cursor_pos[1]:4d}]",
-                    (15, 118), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (220, 220, 220), 1, lineType=cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            f"Cursor: [{self.ctx.cursor_pos[0]:4d}, {self.ctx.cursor_pos[1]:4d}]",
+            (15, 118),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            (220, 220, 220),
+            1,
+            lineType=cv2.LINE_AA,
+        )
 
         gx, gy, gw, gh = 70, 134, max(120, w - 85), 16
         cv2.rectangle(canvas, (gx, gy), (gx + gw, gy + gh), (40, 40, 48), -1)
@@ -507,13 +639,22 @@ class GestureEngine:
             cv2.rectangle(canvas, (gx, gy), (gx + fill, gy + gh), self.ctx.current_color, -1)
 
         tilt_mode = "HAND" if tilt_mgr.hand_tilt_enabled else "KB"
-        cv2.putText(canvas, f"Tilt: {tilt_mgr.get_tilt():.1f}° [{tilt_mgr.floor_deg:.0f}°..{tilt_mgr.ceiling_deg:.0f}°] ({tilt_mode})",
-                    (15, min(h - 18, 172)), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (0, 220, 255), 1, lineType=cv2.LINE_AA)
+        cv2.putText(
+            canvas,
+            f"Tilt: {tilt_mgr.get_tilt():.1f}° [{tilt_mgr.floor_deg:.0f}°..{tilt_mgr.ceiling_deg:.0f}°] ({tilt_mode})",
+            (15, min(h - 18, 172)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.40,
+            (0, 220, 255),
+            1,
+            lineType=cv2.LINE_AA,
+        )
 
         return canvas
 
     def close(self):
         self.mouse.close()
+
 
 def mask_by_depth(
     rgb_bgr: np.ndarray,
@@ -543,7 +684,7 @@ def mask_by_depth(
     valid = mask_u8 > 0
 
     if feather > 0:
-        m = (valid.astype(np.uint8) * 255)
+        m = valid.astype(np.uint8) * 255
         m = cv2.GaussianBlur(m, (feather | 1, feather | 1), 0).astype(np.float32) / 255.0
         m = m[..., None]
         out = rgb_bgr.astype(np.float32) * m + np.array(bg_color, dtype=np.float32) * (1.0 - m)
@@ -563,7 +704,7 @@ def setup_logging(level_name: str):
     logging.basicConfig(
         level=numeric_level,
         format="%(asctime)s [%(levelname)s] [%(name)s]: %(message)s",
-        datefmt="%H:%M:%S"
+        datefmt="%H:%M:%S",
     )
 
 
@@ -571,15 +712,25 @@ def main():
     parser = argparse.ArgumentParser(description="Kinect Wayland Modular Controller")
     parser.add_argument("--nogui", action="store_true", help="Режим демона БЕЗ графического окна")
     parser.add_argument("--mingui", action="store_true", help="Компактный HUD виджет")
-    parser.add_argument("--fill", action="store_true", help="Растягивать изображение без сохранения пропорций")
-    parser.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-                        help="Уровень логирования (default: INFO)")
-    parser.add_argument("--mask", action="store_true",
-                        help="Маскировать пиксели дальше 1 м (по depth-карте)")
+    parser.add_argument(
+        "--fill", action="store_true", help="Растягивать изображение без сохранения пропорций"
+    )
+    parser.add_argument(
+        "--log-level",
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="Уровень логирования (default: INFO)",
+    )
+    parser.add_argument(
+        "--mask", action="store_true", help="Маскировать пиксели дальше 1 м (по depth-карте)"
+    )
     args = parser.parse_args()
 
     setup_logging(args.log_level)
-    logger.info("Инициализация контроллера (Mode: %s)...", "DAEMON" if args.nogui else ("MINIMAL" if args.mingui else "FULL"))
+    logger.info(
+        "Инициализация контроллера (Mode: %s)...",
+        "DAEMON" if args.nogui else ("MINIMAL" if args.mingui else "FULL"),
+    )
 
     stop_event = threading.Event()
 
@@ -610,7 +761,7 @@ def main():
         else:
             cv2.resizeWindow(window_name, DEFAULT_WINDOW_W, DEFAULT_WINDOW_H)
 
-    need_raw_images = (not args.nogui and not args.mingui)
+    need_raw_images = not args.nogui and not args.mingui
 
     try:
         with KinectTracker(auto_tilt=False, include_raw_images=need_raw_images) as tracker:
@@ -652,54 +803,66 @@ def main():
 
                             if mask_enabled and frame.depth is not None:
                                 raw_canvas = mask_by_depth(
-                                    raw_canvas, frame.depth,
-                                    min_mm=300, max_mm=1000,
+                                    raw_canvas,
+                                    frame.depth,
+                                    min_mm=300,
+                                    max_mm=1000,
                                     bg_color=(18, 18, 22),
                                     feather=9,
                                 )
 
                             hud = engine.draw_full_hud(
-                                raw_canvas, frame, tilt_mgr,
-                                target_w=win_w, target_h=win_h,
-                                keep_aspect=keep_aspect
+                                raw_canvas,
+                                frame,
+                                tilt_mgr,
+                                target_w=win_w,
+                                target_h=win_h,
+                                keep_aspect=keep_aspect,
                             )
                             cv2.imshow(window_name, hud)
                     else:
                         hud = engine.draw_minimal_hud(
-                            frame, tilt_mgr,
-                            target_w=win_w, target_h=win_h
+                            frame, tilt_mgr, target_w=win_w, target_h=win_h
                         )
                         cv2.imshow(window_name, hud)
 
                     key = cv2.waitKey(1) & 0xFF
-                    if key in (27, ord('q')):
+                    if key in (27, ord("q")):
                         break
-                    elif key == ord('a'):
+                    elif key == ord("a"):
                         keep_aspect = not keep_aspect
-                        logger.info("Режим пропорций изменен на: %s", "FIT (5:4)" if keep_aspect else "FILL (Растягивание)")
-                    elif key in (ord('w'), 82):
+                        logger.info(
+                            "Режим пропорций изменен на: %s",
+                            "FIT (5:4)" if keep_aspect else "FILL (Растягивание)",
+                        )
+                    elif key in (ord("w"), 82):
                         tilt_mgr.step(+2.0)
-                    elif key in (ord('s'), 84):
+                    elif key in (ord("s"), 84):
                         tilt_mgr.step(-2.0)
-                    elif key == ord('['):
+                    elif key == ord("["):
                         tilt_mgr.set_floor()
-                    elif key == ord(']'):
+                    elif key == ord("]"):
                         tilt_mgr.set_ceiling()
-                    elif key == ord('r'):
+                    elif key == ord("r"):
                         tilt_mgr.reset_limits()
-                    elif key == ord('t'):
+                    elif key == ord("t"):
                         tilt_mgr.hand_tilt_enabled = not tilt_mgr.hand_tilt_enabled
-                        logger.info("Жестовый наклон мотора: %s", 'ВКЛ' if tilt_mgr.hand_tilt_enabled else 'ВЫКЛ')
-                    elif key == ord('f'):
+                        logger.info(
+                            "Жестовый наклон мотора: %s",
+                            "ВКЛ" if tilt_mgr.hand_tilt_enabled else "ВЫКЛ",
+                        )
+                    elif key == ord("f"):
                         SystemBridge.toggle_floating()
-                    elif key == ord('o'):
+                    elif key == ord("o"):
                         SystemBridge.toggle_overview()
-                    elif key == ord('m'):
+                    elif key == ord("m"):
                         if args.mingui:
                             logger.warning("Маскирование недоступно в режиме --mingui.")
                         else:
                             mask_enabled = not mask_enabled
-                            logger.info("Маскирование по глубине: %s", "ВКЛ" if mask_enabled else "ВЫКЛ")
+                            logger.info(
+                                "Маскирование по глубине: %s", "ВКЛ" if mask_enabled else "ВЫКЛ"
+                            )
 
     except KeyboardInterrupt:
         logger.info("Остановка пользователем (SIGINT).")

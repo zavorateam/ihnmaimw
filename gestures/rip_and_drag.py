@@ -11,14 +11,15 @@
 
 import math
 from typing import Optional, Tuple
+
 import numpy as np
 
 from .base import BaseGesture, GestureContext
 
 # Пороги щипка
-PINCH_ENTER_DRAG = 0.35    # Срабатывание захвата
+PINCH_ENTER_DRAG = 0.35  # Срабатывание захвата
 PINCH_RELEASE_DRAG = 0.48  # Размыкание и стыковка в тайлинг
-MOVE_DEADZONE_PX = 6       # Мертвая зона смещения курсора
+MOVE_DEADZONE_PX = 6  # Мертвая зона смещения курсора
 
 
 class RipAndDragGesture(BaseGesture):
@@ -45,10 +46,10 @@ class RipAndDragGesture(BaseGesture):
         Инвариантный масштаб ладони: берет максимум из ширины, длины
         и обеих диагоналей ладони. Не сжимается ни при каком 3D-наклоне.
         """
-        d_w = self.ctx.dist2d(joints[5], joints[17])   # Ширина между костяшками
-        d_l = self.ctx.dist2d(joints[0], joints[9])    # Длина запястье-средний
+        d_w = self.ctx.dist2d(joints[5], joints[17])  # Ширина между костяшками
+        d_l = self.ctx.dist2d(joints[0], joints[9])  # Длина запястье-средний
         d_d1 = self.ctx.dist2d(joints[0], joints[17])  # Диагональ 1
-        d_d2 = self.ctx.dist2d(joints[0], joints[5])   # Диагональ 2
+        d_d2 = self.ctx.dist2d(joints[0], joints[5])  # Диагональ 2
         return max(d_w, d_l, d_d1, d_d2, 0.06)
 
     def _is_hand_aiming_at_table(self, joints, pc_y: float) -> bool:
@@ -57,7 +58,7 @@ class RipAndDragGesture(BaseGesture):
         рука в позе 'хват сверху' (как будто берет что-то со стола ниже ладони).
         Лежащая плашмя рука с вытянутыми вперёд пальцами этому не удовлетворяет.
         """
-        wrist     = joints[0]
+        wrist = joints[0]
         index_mcp = joints[5]
         index_pip = joints[6]
         index_dip = joints[7]
@@ -83,12 +84,12 @@ class RipAndDragGesture(BaseGesture):
         n3 = np.linalg.norm(v3) + 1e-6
 
         if n2 < n1 * 0.4 or n3 < n1 * 0.4:
-            return False   # одна из фаланг «схлопнута» — палец согнут
+            return False  # одна из фаланг «схлопнута» — палец согнут
 
         cos12 = np.dot(v1, v2) / (n1 * n2)
         cos23 = np.dot(v2, v3) / (n2 * n3)
         if cos12 < 0.5 or cos23 < 0.5:
-            return False   # угол между фалангами > 60° — палец изогнут
+            return False  # угол между фалангами > 60° — палец изогнут
 
         # 4. Запястье выше кончика указательного (ладонь наклонена вниз)
         if (index_tip.ny - wrist.ny) < 0.10:
@@ -125,9 +126,9 @@ class RipAndDragGesture(BaseGesture):
         self.ctx.system_bridge.run_cmd(["niri", "msg", "action", "reset-window-height"])
 
     def _move_floating_window(self, dx: int, dy: int):
-        self.ctx.system_bridge.run_cmd([
-            "niri", "msg", "action", "move-floating-window", "-x", f"{dx:+d}", "-y", f"{dy:+d}"
-        ])
+        self.ctx.system_bridge.run_cmd(
+            ["niri", "msg", "action", "move-floating-window", "-x", f"{dx:+d}", "-y", f"{dy:+d}"]
+        )
 
     def process(self, frame, active_hands, dt: float) -> bool:
         now = frame.timestamp

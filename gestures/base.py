@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-from __future__ import annotations   # ← ВАЖНО: аннотации становятся ленивыми
+from __future__ import annotations  # ← ВАЖНО: аннотации становятся ленивыми
 
-from abc import ABC, abstractmethod
 import logging
 import math
-from typing import TYPE_CHECKING, List, Optional, Tuple
-
-import numpy as np
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, List, Tuple
 
 # Pylance видит эти импорты в фазе type-check.
 # В runtime при отсутствии модуля они будут None, но аннотации
@@ -19,9 +17,9 @@ else:
     try:
         from kinect_tracker import HandData, Joint, TrackingFrame
     except ImportError:
-        Joint = None            # type: ignore[assignment]
-        HandData = None         # type: ignore[assignment]
-        TrackingFrame = None    # type: ignore[assignment]
+        Joint = None  # type: ignore[assignment]
+        HandData = None  # type: ignore[assignment]
+        TrackingFrame = None  # type: ignore[assignment]
 
 
 # Конфигурация геометрии
@@ -35,6 +33,7 @@ WORKSPACE_DEPTH_MAX_M = 1.00
 
 class GestureContext:
     """Контекст, передаваемый во все жесты для взаимодействия с системой."""
+
     def __init__(self, mouse, system_bridge, one_euro_filter, on_emergency_stop):
         self.mouse = mouse
         self.system_bridge = system_bridge
@@ -80,9 +79,9 @@ class GestureContext:
         y_min = (1.0 - WORKSPACE_HEIGHT) / 2.0
         y_max = y_min + WORKSPACE_HEIGHT
         return (
-            x_min <= w.nx <= x_max and
-            y_min <= w.ny <= y_max and
-            WORKSPACE_DEPTH_MIN_M <= hand.depth_m <= WORKSPACE_DEPTH_MAX_M
+            x_min <= w.nx <= x_max
+            and y_min <= w.ny <= y_max
+            and WORKSPACE_DEPTH_MIN_M <= hand.depth_m <= WORKSPACE_DEPTH_MAX_M
         )
 
 
@@ -90,6 +89,7 @@ class BaseGesture(ABC):
     """
     Базовый класс для всех плагинов жестов.
     """
+
     name: str = "BaseGesture"
     priority: int = 50  # Чем выше число, тем раньше жест обрабатывается в кадре
 

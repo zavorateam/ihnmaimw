@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-import time
-from typing import List, Optional, Tuple
+from typing import Optional, Tuple
 
 from .base import BaseGesture, GestureContext
 
@@ -83,7 +82,9 @@ class TwoHandOverviewGesture(BaseGesture):
                         self.ctx.current_color = (255, 255, 0)
                         return True
                     else:
-                        self.ctx.current_gesture = f"🖐️ OVERVIEW CHARGE [{int(self.overview_charge * 100)}%]"
+                        self.ctx.current_gesture = (
+                            f"🖐️ OVERVIEW CHARGE [{int(self.overview_charge * 100)}%]"
+                        )
                         self.ctx.current_color = (255, 220, 0)
                         return True
             else:
@@ -106,7 +107,9 @@ class TwoHandOverviewGesture(BaseGesture):
                         if abs(dx) > 0.042 and abs(dx) > abs(dy):
                             direction = "right" if dx > 0 else "left"
                             self.ctx.system_bridge.focus_column(direction)
-                            self.ctx.current_gesture = f"{'➡️' if dx > 0 else '⬅️'} OVERVIEW: {direction.upper()}"
+                            self.ctx.current_gesture = (
+                                f"{'➡️' if dx > 0 else '⬅️'} OVERVIEW: {direction.upper()}"
+                            )
                             self.ctx.current_color = (0, 255, 255)
                             self.steer_origin = steer_pt
                             self.steer_step_cooldown = now

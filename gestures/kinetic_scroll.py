@@ -3,6 +3,7 @@
 
 import math
 from typing import Optional, Tuple
+
 from .base import BaseGesture, GestureContext
 
 SCROLL_FINGER_SPLIT_THRESH = 0.50
@@ -42,8 +43,10 @@ class KineticScrollGesture(BaseGesture):
         if middle_ring_split < SCROLL_FINGER_SPLIT_THRESH:
             return False
 
-        if (self.ctx.dist2d(joints[4], joints[8]) / scale < 0.35 or
-                self.ctx.dist2d(joints[4], joints[12]) / scale < 0.35):
+        if (
+            self.ctx.dist2d(joints[4], joints[8]) / scale < 0.35
+            or self.ctx.dist2d(joints[4], joints[12]) / scale < 0.35
+        ):
             return False
 
         return True
@@ -63,16 +66,26 @@ class KineticScrollGesture(BaseGesture):
         if not self.is_in_scroll_mode:
             if is_v_sign:
                 self.is_in_scroll_mode = True
-                self.scroll_anchor = ((index_tip.nx + middle_tip.nx) / 2.0,
-                                      (index_tip.ny + middle_tip.ny) / 2.0)
+                self.scroll_anchor = (
+                    (index_tip.nx + middle_tip.nx) / 2.0,
+                    (index_tip.ny + middle_tip.ny) / 2.0,
+                )
         else:
             wrist = joints[0]
-            index_open = self.ctx.dist2d(joints[8], wrist) > self.ctx.dist2d(joints[6], wrist) * 1.05
-            middle_open = self.ctx.dist2d(joints[12], wrist) > self.ctx.dist2d(joints[10], wrist) * 1.05
-            has_pinch = (self.ctx.dist2d(joints[4], joints[8]) / scale < PINCH_LOCK_ENTER)
+            index_open = (
+                self.ctx.dist2d(joints[8], wrist) > self.ctx.dist2d(joints[6], wrist) * 1.05
+            )
+            middle_open = (
+                self.ctx.dist2d(joints[12], wrist) > self.ctx.dist2d(joints[10], wrist) * 1.05
+            )
+            has_pinch = self.ctx.dist2d(joints[4], joints[8]) / scale < PINCH_LOCK_ENTER
             middle_ring_split = self.ctx.dist2d(joints[12], joints[16]) / scale
 
-            if (not (index_open and middle_open)) or has_pinch or (middle_ring_split < (SCROLL_FINGER_SPLIT_THRESH - 0.08)):
+            if (
+                (not (index_open and middle_open))
+                or has_pinch
+                or (middle_ring_split < (SCROLL_FINGER_SPLIT_THRESH - 0.08))
+            ):
                 self.reset()
                 return False
 
@@ -93,12 +106,18 @@ class KineticScrollGesture(BaseGesture):
                 if abs(dy) >= SCROLL_STEP_Y:
                     steps_v = int(dy / SCROLL_STEP_Y)
                     self.ctx.mouse.scroll_v(-steps_v)
-                    self.scroll_anchor = (self.scroll_anchor[0], self.scroll_anchor[1] + steps_v * SCROLL_STEP_Y)
+                    self.scroll_anchor = (
+                        self.scroll_anchor[0],
+                        self.scroll_anchor[1] + steps_v * SCROLL_STEP_Y,
+                    )
 
                 if abs(dx) >= SCROLL_STEP_X:
                     steps_h = int(dx / SCROLL_STEP_X)
                     self.ctx.mouse.scroll_h(steps_h)
-                    self.scroll_anchor = (self.scroll_anchor[0] - steps_h * SCROLL_STEP_X, self.scroll_anchor[1])
+                    self.scroll_anchor = (
+                        self.scroll_anchor[0] - steps_h * SCROLL_STEP_X,
+                        self.scroll_anchor[1],
+                    )
 
             return True
 

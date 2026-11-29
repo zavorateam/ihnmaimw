@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-from typing import List
 from .base import BaseGesture, GestureContext
 
 PINCH_CLICK_DOWN = 0.25
@@ -76,7 +75,7 @@ class TwoHandGrabGesture(BaseGesture):
                         pct = 5 if delta_dist > 0 else -5
                         self.ctx.system_bridge.resize_column(pct)
                         self.two_hand_cooldown = now
-                        self.ctx.current_gesture = f"NIRI RESIZE: {'+' if pct>0 else ''}{pct}%"
+                        self.ctx.current_gesture = f"NIRI RESIZE: {'+' if pct > 0 else ''}{pct}%"
                         self.ctx.current_color = (255, 0, 255)
                     elif abs(delta_cx) > 0.032:
                         direction = "left" if delta_cx > 0 else "right"

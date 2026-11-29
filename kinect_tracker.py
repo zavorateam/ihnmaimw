@@ -7,21 +7,20 @@ Combines SXGA High-Res Capture, TouchDesigner-Grade Zero-Lag DSP,
 MediaPipe Tasks Neural Regressors, and Metric 3D Depth Isolation.
 """
 
-from dataclasses import dataclass, field
 import math
 import os
-import sys
 import threading
 import time
-from typing import Dict, Generator, List, Optional, Tuple
 import urllib.request
+from dataclasses import dataclass
+from typing import Generator, List, Optional, Tuple
 
 import cv2
 import freenect
 import mediapipe as mp
+import numpy as np
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
-import numpy as np
 
 # os.environ["GLOG_minloglevel"] = "3"
 # os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
@@ -55,26 +54,70 @@ SMOOTHING_ALPHA = 0.20
 # Имена 21 сустава руки
 JOINT_NAMES = [
     "WRIST",
-    "THUMB_CMC", "THUMB_MCP", "THUMB_IP", "THUMB_TIP",
-    "INDEX_FINGER_MCP", "INDEX_FINGER_PIP", "INDEX_FINGER_DIP", "INDEX_FINGER_TIP",
-    "MIDDLE_FINGER_MCP", "MIDDLE_FINGER_PIP", "MIDDLE_FINGER_DIP", "MIDDLE_FINGER_TIP",
-    "RING_FINGER_MCP", "RING_FINGER_PIP", "RING_FINGER_DIP", "RING_FINGER_TIP",
-    "PINKY_MCP", "PINKY_PIP", "PINKY_DIP", "PINKY_TIP"
+    "THUMB_CMC",
+    "THUMB_MCP",
+    "THUMB_IP",
+    "THUMB_TIP",
+    "INDEX_FINGER_MCP",
+    "INDEX_FINGER_PIP",
+    "INDEX_FINGER_DIP",
+    "INDEX_FINGER_TIP",
+    "MIDDLE_FINGER_MCP",
+    "MIDDLE_FINGER_PIP",
+    "MIDDLE_FINGER_DIP",
+    "MIDDLE_FINGER_TIP",
+    "RING_FINGER_MCP",
+    "RING_FINGER_PIP",
+    "RING_FINGER_DIP",
+    "RING_FINGER_TIP",
+    "PINKY_MCP",
+    "PINKY_PIP",
+    "PINKY_DIP",
+    "PINKY_TIP",
 ]
 
 HAND_CONNECTIONS = [
-    (0, 1), (1, 2), (2, 3), (3, 4),
-    (0, 5), (5, 6), (6, 7), (7, 8),
-    (5, 9), (9, 10), (10, 11), (11, 12),
-    (9, 13), (13, 14), (14, 15), (15, 16),
-    (13, 17), (17, 18), (18, 19), (19, 20),
-    (0, 17)
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 4),
+    (0, 5),
+    (5, 6),
+    (6, 7),
+    (7, 8),
+    (5, 9),
+    (9, 10),
+    (10, 11),
+    (11, 12),
+    (9, 13),
+    (13, 14),
+    (14, 15),
+    (15, 16),
+    (13, 17),
+    (17, 18),
+    (18, 19),
+    (19, 20),
+    (0, 17),
 ]
 
 POSE_CONNECTIONS = [
-    (0, 1), (1, 2), (2, 3), (3, 7), (0, 4), (4, 5), (5, 6), (6, 8), (9, 10),
-    (11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
-    (11, 23), (12, 24), (23, 24)
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 7),
+    (0, 4),
+    (4, 5),
+    (5, 6),
+    (6, 8),
+    (9, 10),
+    (11, 12),
+    (11, 13),
+    (13, 15),
+    (12, 14),
+    (14, 16),
+    (11, 23),
+    (12, 24),
+    (23, 24),
 ]
 
 
@@ -100,29 +143,32 @@ def safe_pt(x: float, y: float, max_w: int, max_h: int) -> Tuple[int, int]:
 @dataclass
 class Joint:
     """Точка сустава скелета."""
+
     id: int
     name: str
-    nx: float        # Нормализованный X [0.0 .. 1.0]
-    ny: float        # Нормализованный Y [0.0 .. 1.0]
-    px: int          # Экранный X (в пикселях SXGA 1280x1024)
-    py: int          # Экранный Y (в пикселях SXGA 1280x1024)
-    z: float         # Метрическое расстояние от камеры в метрах (например, 0.58 м)
+    nx: float  # Нормализованный X [0.0 .. 1.0]
+    ny: float  # Нормализованный Y [0.0 .. 1.0]
+    px: int  # Экранный X (в пикселях SXGA 1280x1024)
+    py: int  # Экранный Y (в пикселях SXGA 1280x1024)
+    z: float  # Метрическое расстояние от камеры в метрах (например, 0.58 м)
 
 
 @dataclass
 class HandData:
     """Полные данные отслеженной кисти руки."""
-    name: str                        # "Hand 1" / "Hand 2"
-    is_tracked: bool                 # Активен ли трекинг
-    depth_m: float                   # Среднее расстояние до кисти (метры)
-    palm_center: Tuple[int, int, float] # (px, py, z_meters)
-    joints: List[Joint]              # Все 21 сустав со сглаживанием Zero-Lag
-    fingertips: List[Joint]          # Кончики 5 пальцев (Thumb, Index, Middle, Ring, Pinky)
+
+    name: str  # "Hand 1" / "Hand 2"
+    is_tracked: bool  # Активен ли трекинг
+    depth_m: float  # Среднее расстояние до кисти (метры)
+    palm_center: Tuple[int, int, float]  # (px, py, z_meters)
+    joints: List[Joint]  # Все 21 сустав со сглаживанием Zero-Lag
+    fingertips: List[Joint]  # Кончики 5 пальцев (Thumb, Index, Middle, Ring, Pinky)
 
 
 @dataclass
 class PoseData:
     """Данные скелета верхней части тела."""
+
     is_tracked: bool
     head: Optional[Joint] = None
     left_shoulder: Optional[Joint] = None
@@ -137,13 +183,14 @@ class PoseData:
 @dataclass
 class TrackingFrame:
     """Главный контейнер кадра, возвращаемый во внешние проекты."""
-    timestamp: float                 # Временная метка
-    fps: float                       # Текущий FPS обработки
-    tilt_deg: float                  # Текущий угол наклона мотора камеры
-    hands: List[HandData]            # Список отслеженных кистей (до 2-х)
-    pose: PoseData                   # Скелет тела
-    rgb: Optional[np.ndarray] = None # Кадр RGB 1280x1024
-    depth: Optional[np.ndarray] = None # Карта глубины в мм (640x480)
+
+    timestamp: float  # Временная метка
+    fps: float  # Текущий FPS обработки
+    tilt_deg: float  # Текущий угол наклона мотора камеры
+    hands: List[HandData]  # Список отслеженных кистей (до 2-х)
+    pose: PoseData  # Скелет тела
+    rgb: Optional[np.ndarray] = None  # Кадр RGB 1280x1024
+    depth: Optional[np.ndarray] = None  # Карта глубины в мм (640x480)
 
 
 # ==============================================================================
@@ -166,7 +213,9 @@ class ZeroLagTouchDesignerDSP:
         self.vel = None
         self.frames_lost = 0
 
-    def update(self, target_pts: np.ndarray, dt: float, bounds=(1280, 1024)) -> Optional[np.ndarray]:
+    def update(
+        self, target_pts: np.ndarray, dt: float, bounds=(1280, 1024)
+    ) -> Optional[np.ndarray]:
         max_w, max_h = bounds
         if target_pts is None or not np.all(np.isfinite(target_pts)):
             return self.extrapolate(dt, bounds)
@@ -193,13 +242,13 @@ class ZeroLagTouchDesignerDSP:
             current_speed = float(np.mean(np.linalg.norm(vel, axis=-1)))
 
             speed_factor = float(np.clip(current_speed / 800.0, 0.0, 1.0))
-            omega = self.base_omega + (self.max_omega - self.base_omega) * (speed_factor ** 1.5)
+            omega = self.base_omega + (self.max_omega - self.base_omega) * (speed_factor**1.5)
             zeta = 1.05 - 0.25 * speed_factor
 
             max_step = self.max_speed * dt_sub
             clamped_target = np.where(dist > max_step, pos + delta * (max_step / dist), target_pts)
 
-            acc = (omega ** 2) * (clamped_target - pos) - 2.0 * zeta * omega * vel
+            acc = (omega**2) * (clamped_target - pos) - 2.0 * zeta * omega * vel
             vel = vel + acc * dt_sub
             vel = np.clip(vel, -self.max_speed, self.max_speed)
             pos = pos + vel * dt_sub
@@ -288,12 +337,7 @@ class KinectSXGAWorker(threading.Thread):
             freenect.set_depth_mode(dev, freenect.RESOLUTION_MEDIUM, freenect.DEPTH_REGISTERED)
             freenect.set_tilt_degs(dev, self.requested_tilt)
 
-            freenect.runloop(
-                dev=dev,
-                video=self.video_cb,
-                depth=self.depth_cb,
-                body=self.body_cb
-            )
+            freenect.runloop(dev=dev, video=self.video_cb, depth=self.depth_cb, body=self.body_cb)
         except freenect.Kill:
             pass
         except Exception as e:
@@ -309,17 +353,18 @@ class KinectSXGAWorker(threading.Thread):
 class KinectTracker:
     """
     Основной класс трекера для использования в сторонних проектах.
-    
+
     Пример использования:
     --------------------
     from main import KinectTracker
-    
+
     with KinectTracker() as tracker:
         for frame in tracker.stream():
             for hand in frame.hands:
                 index_tip = hand.joints[8]
                 print(f"{hand.name} Index: X={index_tip.px}, Y={index_tip.py}, Z={index_tip.z:.2f}m")
     """
+
     def __init__(self, auto_tilt: bool = True, include_raw_images: bool = False):
         ensure_models()
 
@@ -329,7 +374,7 @@ class KinectTracker:
             num_hands=2,
             min_hand_detection_confidence=0.25,
             min_hand_presence_confidence=0.25,
-            min_tracking_confidence=0.25
+            min_tracking_confidence=0.25,
         )
         self.hand_tracker = vision.HandLandmarker.create_from_options(hand_opts)
 
@@ -338,14 +383,14 @@ class KinectTracker:
             running_mode=vision.RunningMode.VIDEO,
             min_pose_detection_confidence=0.25,
             min_pose_presence_confidence=0.25,
-            min_tracking_confidence=0.25
+            min_tracking_confidence=0.25,
         )
         self.pose_tracker = vision.PoseLandmarker.create_from_options(pose_opts)
 
         self.kinect = KinectSXGAWorker()
         self.dsp_filters = [
             ZeroLagTouchDesignerDSP(num_points=21, base_omega=20.0, max_omega=95.0),
-            ZeroLagTouchDesignerDSP(num_points=21, base_omega=20.0, max_omega=95.0)
+            ZeroLagTouchDesignerDSP(num_points=21, base_omega=20.0, max_omega=95.0),
         ]
 
         self.auto_tilt = auto_tilt
@@ -377,7 +422,7 @@ class KinectTracker:
         dh, dw = depth_mm.shape
         dx = int(np.clip(nx * dw, 0, dw - 1))
         dy = int(np.clip(ny * dh, 0, dh - 1))
-        patch = depth_mm[max(0, dy-5):min(dh, dy+6), max(0, dx-5):min(dw, dx+6)]
+        patch = depth_mm[max(0, dy - 5) : min(dh, dy + 6), max(0, dx - 5) : min(dw, dx + 6)]
         valid = patch[(patch >= 350) & (patch <= 1200)]
         return float(np.median(valid)) / 1000.0 if len(valid) > 0 else 0.75
 
@@ -410,7 +455,7 @@ class KinectTracker:
         if pose_res and pose_res.pose_landmarks:
             p_lms = pose_res.pose_landmarks[0]
             pose_data.is_tracked = True
-            
+
             def create_joint(lm, idx_id, j_name):
                 z_val = self.sample_depth_m(depth_raw, lm.x, lm.y)
                 px, py = safe_pt(lm.x * w, lm.y * h, w, h)
@@ -453,20 +498,41 @@ class KinectTracker:
                             pt_x, pt_y = float(smooth_pts[j_idx, 0]), float(smooth_pts[j_idx, 1])
                             px, py = safe_pt(pt_x, pt_y, w, h)
                             j_depth = self.sample_depth_m(depth_raw, pt_x / w, pt_y / h)
-                            joints_list.append(Joint(
-                                id=j_idx, name=JOINT_NAMES[j_idx],
-                                nx=pt_x / w, ny=pt_y / h, px=px, py=py, z=j_depth
-                            ))
+                            joints_list.append(
+                                Joint(
+                                    id=j_idx,
+                                    name=JOINT_NAMES[j_idx],
+                                    nx=pt_x / w,
+                                    ny=pt_y / h,
+                                    px=px,
+                                    py=py,
+                                    z=j_depth,
+                                )
+                            )
 
                         palm_c = (joints_list[0].px, joints_list[0].py, palm_depth)
-                        tips = [joints_list[4], joints_list[8], joints_list[12], joints_list[16], joints_list[20]]
-                        
-                        hands_list.append(HandData(
-                            name=f"Hand {i+1}", is_tracked=True, depth_m=palm_depth,
-                            palm_center=palm_c, joints=joints_list, fingertips=tips
-                        ))
+                        tips = [
+                            joints_list[4],
+                            joints_list[8],
+                            joints_list[12],
+                            joints_list[16],
+                            joints_list[20],
+                        ]
 
-                        motor_targets.append((smooth_pts[9, 0] / float(w), smooth_pts[9, 1] / float(h)))
+                        hands_list.append(
+                            HandData(
+                                name=f"Hand {i + 1}",
+                                is_tracked=True,
+                                depth_m=palm_depth,
+                                palm_center=palm_c,
+                                joints=joints_list,
+                                fingertips=tips,
+                            )
+                        )
+
+                        motor_targets.append(
+                            (smooth_pts[9, 0] / float(w), smooth_pts[9, 1] / float(h))
+                        )
 
         # 3. Наведение мотора
         if self.auto_tilt:
@@ -478,9 +544,14 @@ class KinectTracker:
             elif torso_anchor is not None:
                 target_pt = torso_anchor
 
-            if target_pt is not None and math.isfinite(target_pt[0]) and math.isfinite(target_pt[1]):
+            if (
+                target_pt is not None
+                and math.isfinite(target_pt[0])
+                and math.isfinite(target_pt[1])
+            ):
                 self.smoothed_target_y = (
-                    SMOOTHING_ALPHA * target_pt[1] + (1.0 - SMOOTHING_ALPHA) * self.smoothed_target_y
+                    SMOOTHING_ALPHA * target_pt[1]
+                    + (1.0 - SMOOTHING_ALPHA) * self.smoothed_target_y
                 )
                 err = 0.55 - self.smoothed_target_y
                 new_tilt = self.kinect.current_tilt + (err * KINECT_VFOV_DEG)
@@ -493,7 +564,7 @@ class KinectTracker:
             hands=hands_list,
             pose=pose_data,
             rgb=rgb_raw if self.include_raw_images else None,
-            depth=depth_raw if self.include_raw_images else None
+            depth=depth_raw if self.include_raw_images else None,
         )
 
     def stream(self) -> Generator[TrackingFrame, None, None]:
@@ -509,8 +580,9 @@ class KinectTracker:
 # ==============================================================================
 # 5-Й РЕЖИМ: АВАТАР ТЕЛА
 # ==============================================================================
-def render_anatomical_3d_avatar(rgb_raw: np.ndarray, depth_raw: np.ndarray, 
-                                frame_data: TrackingFrame) -> np.ndarray:
+def render_anatomical_3d_avatar(
+    rgb_raw: np.ndarray, depth_raw: np.ndarray, frame_data: TrackingFrame
+) -> np.ndarray:
     """
     Режим 5: Вырезает пользователя от фона и стола, разделяет части тела
     на анатомические зоны и раскрашивает их неоновыми градиентами.
@@ -519,7 +591,9 @@ def render_anatomical_3d_avatar(rgb_raw: np.ndarray, depth_raw: np.ndarray,
     depth_resized = cv2.resize(depth_raw, (w, h), interpolation=cv2.INTER_NEAREST)
 
     # 1. Отсечение заднего плана (> 1.1м) и ближнего шума (< 0.35м)
-    body_mask = (depth_resized >= int(MIN_TRACKING_DIST_M * 1000)) & (depth_resized <= int(MAX_TRACKING_DIST_M * 1000))
+    body_mask = (depth_resized >= int(MIN_TRACKING_DIST_M * 1000)) & (
+        depth_resized <= int(MAX_TRACKING_DIST_M * 1000)
+    )
     body_mask_u8 = body_mask.astype(np.uint8) * 255
 
     # Удаление стола (градиентный срез снизу экрана)
@@ -531,7 +605,7 @@ def render_anatomical_3d_avatar(rgb_raw: np.ndarray, depth_raw: np.ndarray,
 
     # 3. Анатомическая сегментация по частям тела
     y_indices, x_indices = np.where(body_mask_u8 > 0)
-    
+
     if len(x_indices) > 500:
         # Рельефная текстура из нормалей глубины
         d_float = depth_resized.astype(np.float32)
@@ -619,8 +693,13 @@ class InteractiveVisualizer:
                 if frame_data.pose.is_tracked:
                     p = frame_data.pose
                     joints_map = {
-                        0: p.head, 11: p.left_shoulder, 12: p.right_shoulder,
-                        13: p.left_elbow, 14: p.right_elbow, 15: p.left_wrist, 16: p.right_wrist
+                        0: p.head,
+                        11: p.left_shoulder,
+                        12: p.right_shoulder,
+                        13: p.left_elbow,
+                        14: p.right_elbow,
+                        15: p.left_wrist,
+                        16: p.right_wrist,
                     }
                     for s, e in POSE_CONNECTIONS:
                         j_s = joints_map.get(s)
@@ -646,9 +725,15 @@ class InteractiveVisualizer:
                         cv2.circle(canvas, (j.px, j.py), r + 2, (255, 255, 255), 1)
 
                     wx_px, wy_px = hand.joints[0].px, hand.joints[0].py
-                    cv2.putText(canvas, f"{hand.name}: {hand.depth_m:.2f}m", 
-                                (max(10, wx_px - 30), max(20, wy_px - 14)),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 1)
+                    cv2.putText(
+                        canvas,
+                        f"{hand.name}: {hand.depth_m:.2f}m",
+                        (max(10, wx_px - 30), max(20, wy_px - 14)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.5,
+                        (0, 255, 0),
+                        1,
+                    )
 
                 # Формирование слоёв
                 if self.display_mode == 1:
@@ -656,7 +741,9 @@ class InteractiveVisualizer:
                     mode_name = "1: Full Tracking + Zero-Lag DSP"
                 elif self.display_mode == 2:
                     d_res = cv2.resize(depth_raw, (w, h), interpolation=cv2.INTER_NEAREST)
-                    fg = (d_res >= int(MIN_TRACKING_DIST_M * 1000)) & (d_res <= int(MAX_TRACKING_DIST_M * 1000))
+                    fg = (d_res >= int(MIN_TRACKING_DIST_M * 1000)) & (
+                        d_res <= int(MAX_TRACKING_DIST_M * 1000)
+                    )
                     output = cv2.bitwise_and(canvas, canvas, mask=(fg.astype(np.uint8) * 255))
                     mode_name = "2: Masked Depth Cutoff 1.1m"
                 elif self.display_mode == 3:
@@ -684,19 +771,33 @@ class InteractiveVisualizer:
 
                 # HUD
                 cv2.rectangle(output, (0, 0), (w, 55), (15, 15, 15), -1)
-                cv2.putText(output, f"Mode: {mode_name}", (10, 18),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
-                cv2.putText(output, f"FPS: {frame_data.fps:.1f} | Tilt: {frame_data.tilt_deg:.1f}° | Hands: {len(frame_data.hands)}/2",
-                            (10, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 0), 1)
+                cv2.putText(
+                    output,
+                    f"Mode: {mode_name}",
+                    (10, 18),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.5,
+                    (255, 255, 255),
+                    1,
+                )
+                cv2.putText(
+                    output,
+                    f"FPS: {frame_data.fps:.1f} | Tilt: {frame_data.tilt_deg:.1f}° | Hands: {len(frame_data.hands)}/2",
+                    (10, 38),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.45,
+                    (0, 255, 0),
+                    1,
+                )
 
                 cv2.imshow("Kinect Master Tracker", output)
 
                 key = cv2.waitKey(1) & 0xFF
-                if key in (27, ord('q')):
+                if key in (27, ord("q")):
                     break
-                elif key in (ord('1'), ord('2'), ord('3'), ord('4'), ord('5')):
+                elif key in (ord("1"), ord("2"), ord("3"), ord("4"), ord("5")):
                     self.display_mode = int(chr(key))
-                elif key == ord('m'):
+                elif key == ord("m"):
                     self.tracker.auto_tilt = not self.tracker.auto_tilt
 
         finally:

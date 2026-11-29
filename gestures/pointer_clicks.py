@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
-from typing import Optional, Tuple
+from typing import Optional
+
 import numpy as np
 
 from .base import BaseGesture, GestureContext

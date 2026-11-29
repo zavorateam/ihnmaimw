@@ -3,6 +3,7 @@
 
 import math
 from typing import Optional
+
 from .base import BaseGesture, GestureContext
 
 
@@ -63,7 +64,9 @@ class FistFloatingGesture(BaseGesture):
                     self.ctx.current_color = (255, 255, 0)
                     return True
                 else:
-                    self.ctx.current_gesture = f"✊ FIST HOLDING [{int(self.ctx.fist_hold_ratio * 100)}%]"
+                    self.ctx.current_gesture = (
+                        f"✊ FIST HOLDING [{int(self.ctx.fist_hold_ratio * 100)}%]"
+                    )
                     self.ctx.current_color = (200, 200, 0)
                     return True
             else:

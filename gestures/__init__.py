@@ -31,18 +31,24 @@ def load_gestures(ctx: GestureContext) -> List[BaseGesture]:
             for attr_name in dir(module):
                 attr = getattr(module, attr_name)
                 if (
-                    inspect.isclass(attr) and
-                    issubclass(attr, BaseGesture) and
-                    attr is not BaseGesture and
-                    not inspect.isabstract(attr)
+                    inspect.isclass(attr)
+                    and issubclass(attr, BaseGesture)
+                    and attr is not BaseGesture
+                    and not inspect.isabstract(attr)
                 ):
                     instance = attr(ctx)
                     gestures.append(instance)
-                    logger.info("Загружен плагин жеста: %s (Priority: %d) из %s",
-                                instance.name, instance.priority, module_name)
+                    logger.info(
+                        "Загружен плагин жеста: %s (Priority: %d) из %s",
+                        instance.name,
+                        instance.priority,
+                        module_name,
+                    )
 
         except Exception as e:
-            logger.error("Ошибка при динамической загрузке жеста из '%s': %s", module_name, e, exc_info=True)
+            logger.error(
+                "Ошибка при динамической загрузке жеста из '%s': %s", module_name, e, exc_info=True
+            )
 
     # Сортировка по приоритету (от большего к меньшему)
     gestures.sort(key=lambda g: g.priority, reverse=True)
