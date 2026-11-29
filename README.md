@@ -4,7 +4,7 @@
 
 Проект ориентирован на Niri: действия с рабочими пространствами, колонками и обзором отправляются через niri msg action.
 
-> **Статус:** экспериментальный аппаратно-зависимый проект. CI проверяет синтаксис Python и независимые от Kinect модули жестов. Проверка реального трекинга требует Kinect v1, libfreenect, доступа к устройству и Wayland/Niri; GitHub Actions этого не эмулирует.
+> **Статус:** экспериментальный аппаратно-зависимый проект. CI проверяет типы, форматирование, линтинг, компиляцию Python и тесты логики жестов. Проверка реального трекинга требует Kinect v1, libfreenect, доступа к устройству и Wayland/Niri; GitHub Actions этого не эмулирует.
 
 ## Возможности
 
@@ -42,6 +42,10 @@
     python -m pip install --upgrade pip
     pip install -r requirements.txt
 
+Для разработки и запуска локального Quality Gate установите дополнительные зависимости:
+
+    pip install -r requirements-dev.txt
+
 Первый запуск трекера загружает две модели MediaPipe Tasks в каталог проекта:
 
 - hand_landmarker.task
@@ -73,18 +77,28 @@
 - gestures/base.py — базовый интерфейс жестов и геометрия рабочей области.
 - gestures/*.py — независимые плагины жестов; загрузчик находится в gestures/__init__.py.
 
-## Проверки
+## Quality Gate
 
-Локальные проверки без Kinect и системного драйвера:
+У проекта есть единая команда quality:
 
-    python -m pip install numpy pytest
-    python -m compileall -q desktop_controller.py kinect_tracker.py gestures tests
-    pytest -q
+    ./quality fix
+    ./quality check
+    ./quality strict
+    ./quality install
+    ./quality sync
 
-GitHub Actions выполняет те же проверки на Python 3.10, 3.11 и 3.12. Отдельные workflow выполняют CodeQL для Python и Gitleaks для истории Git.
+- fix — автоформатирование Ruff и безопасные lint-fixes.
+- check — Mypy strict, Ruff lint/format check, compileall и pytest.
+- strict — полный quality check.
+- install — включает версионируемые Git hooks из .githooks.
+- sync — выполняет fast-forward pull, затем повторяет проверки.
 
-## Приватность и ограничения
+После ./quality install Git автоматически запускает автоформатирование после merge, rebase и переключения ветки. Перед push выполняется strict Quality Gate. Git fetch сам по себе не меняет рабочее дерево; для синхронизации с автоформатированием используйте ./quality sync.
 
-Кадры RGB/depth передаются локальным компонентам OpenCV/MediaPipe и не отправляются в сервис проекта. При первом запуске требуется сетевой доступ только для получения отсутствующих моделей MediaPipe. Это вывод по текущему исходному коду, а не независимый аудит всех системных библиотек.
+Mypy проверяет статическую типизацию, но не выводит корректные аннотации автоматически. Ошибки строгой типизации нужно исправлять в исходном коде.
 
-Контроллер отправляет команды Niri и создаёт виртуальное устройство ввода. Проверяйте разрешения и поведение жестов в безопасном окружении перед повседневным использованием.
+## Проверки и ограничения
+
+CI выполняет те же проверки на Python 3.10, 3.11 и 3.12. Отдельные workflow запускают CodeQL для Python и Gitleaks для полной истории Git.
+
+Тесты логики жестов запускаются без камеры и оконного менеджера. Реальные Kinect RGB/depth, MediaPipe-модели, uinput, Wayland и Niri требуют отдельного аппаратного acceptance-теста.

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT_DIR"
+PYTHON="${PYTHON:-python}"
+TASK="${1:-check}"
+
+fix() {
+  "$PYTHON" -m ruff format desktop_controller.py kinect_tracker.py gestures tests
+  "$PYTHON" -m ruff check --fix desktop_controller.py kinect_tracker.py gestures tests
+}
+
+check() {
+  local failed=0
+  run_check() {
+    printf '\n==>'
+    printf ' %q' "$@"
+    printf '\n'
+    "$@" || failed=1
+  }
+
+  run_check "$PYTHON" -m mypy --strict --ignore-missing-imports desktop_controller.py kinect_tracker.py gestures tests
+  run_check "$PYTHON" -m ruff check desktop_controller.py kinect_tracker.py gestures tests
+  run_check "$PYTHON" -m ruff format --check desktop_controller.py kinect_tracker.py gestures tests
+  run_check "$PYTHON" -m compileall -q desktop_controller.py kinect_tracker.py gestures tests
+  run_check "$PYTHON" -m pytest -q
+  return "$failed"
+}
+
+case "$TASK" in
+  fix)
+    fix
+    ;;
+  check|strict)
+    check
+    ;;
+  install)
+    git -C "$ROOT_DIR" config core.hooksPath .githooks
+    printf 'Installed repository hooks (core.hooksPath=.githooks).\n'
+    ;;
+  fetch)
+    git -C "$ROOT_DIR" fetch --all --prune
+    printf 'Fetch completed. Git fetch does not update the worktree; run ./quality sync to integrate changes and format them.\n'
+    ;;
+  sync)
+    git -C "$ROOT_DIR" pull --ff-only
+    "$ROOT_DIR/quality" check
+    ;;
+  *)
+    printf 'Usage: ./quality {fix|check|strict|install|fetch|sync}\n' >&2
+    exit 2
+    ;;
+esac

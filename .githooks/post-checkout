@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "${3:-0}" == "1" ]]; then
+  ROOT="$(git rev-parse --show-toplevel)"
+  cd "$ROOT"
+  ./quality fix
+fi

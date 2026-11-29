@@ -1,12 +1,12 @@
 __pycache__/
-venv/
 .venv/
+venv/
 .pytest_cache/
-.hand_landmarker.task
+.mypy_cache/
+.ruff_cache/
+.quality-tools/
 hand_landmarker.task
 pose_landmarker*.task
 build/
-
-# local editor artifacts
 .idea/
 .vscode/
