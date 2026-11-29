@@ -22,17 +22,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
+
       - name: Apply repository formatter in an isolated runner
         run: ./quality fix
       - name: Package only the formatted files
         run: |
-          python - <<'PY'
+          python3 - <<'PY'
           from pathlib import Path
           import subprocess
           import zipfile
 
           raw = subprocess.check_output(["git", "diff", "--name-only", "-z"])
-          paths = [Path(p.decode()) for p in raw.split(b"\\0") if p]
+          paths = [Path(p.decode()) for p in raw.split(bytes([0])) if p]
           with zipfile.ZipFile("quality-format-changes.zip", "w", zipfile.ZIP_DEFLATED) as archive:
               for path in paths:
                   archive.write(path, arcname=path.as_posix())
