@@ -437,7 +437,6 @@ class KinectTracker:
         hand_res = self.hand_tracker.detect_for_video(mp_img, ts_ms)
         hands_list = []
         motor_targets = []
-        detected_count = 0
 
         if hand_res and hand_res.hand_landmarks:
             sorted_hands = sorted(hand_res.hand_landmarks, key=lambda h_lms: h_lms[0].x)[:2]
