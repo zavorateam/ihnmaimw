@@ -41,11 +41,12 @@ case "$TASK" in
     ;;
   fetch)
     git -C "$ROOT_DIR" fetch --all --prune
-    printf 'Fetch completed. Git fetch does not update the worktree; run ./quality sync to integrate changes and format them.\n'
+    printf 'Fetch updated remote-tracking refs only. Run ./quality sync to integrate, format, and type-check the updated branch.\n'
     ;;
   sync)
     git -C "$ROOT_DIR" pull --ff-only
-    "$ROOT_DIR/quality" check
+    fix
+    check
     ;;
   *)
     printf 'Usage: ./quality {fix|check|strict|install|fetch|sync}\n' >&2

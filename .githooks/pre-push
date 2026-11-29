@@ -2,4 +2,18 @@
 set -Eeuo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
+
+if ! git diff --quiet HEAD --; then
+  echo "Refusing to push with an uncommitted working tree. Commit or stash changes first." >&2
+  exit 1
+fi
+
+BEFORE="$(git diff --binary HEAD --)"
+./quality fix
+AFTER="$(git diff --binary HEAD --)"
+if [[ "$BEFORE" != "$AFTER" ]]; then
+  echo "Quality formatter changed files. Review, commit the formatting changes, then push again." >&2
+  exit 1
+fi
+
 ./quality strict

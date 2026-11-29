@@ -3,3 +3,4 @@ set -Eeuo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 ./quality fix
+./quality strict

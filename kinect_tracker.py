@@ -440,7 +440,6 @@ class KinectTracker:
         detected_count = 0
 
         if hand_res and hand_res.hand_landmarks:
-            detected_count = len(hand_res.hand_landmarks)
             sorted_hands = sorted(hand_res.hand_landmarks, key=lambda h_lms: h_lms[0].x)[:2]
 
             for i, h_lms in enumerate(sorted_hands):
