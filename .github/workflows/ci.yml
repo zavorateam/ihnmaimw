@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   quality:
@@ -30,5 +30,24 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
+      - name: Autoformat pushed branch
+        if: github.event_name == 'push'
+        run: ./quality fix
       - name: Run strict quality gate
         run: ./quality strict
+      - name: Commit formatter changes
+        if: github.event_name == 'push'
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u -- desktop_controller.py kinect_tracker.py gestures tests
+          if git diff --cached --quiet; then
+            echo "No tracked source formatting changes."
+            exit 0
+          fi
+          git commit -m "style: apply quality formatter"
+          git push origin "HEAD:${GITHUB_REF}"
